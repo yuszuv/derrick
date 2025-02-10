@@ -1,0 +1,22 @@
+api:
+  insecure: true
+  dashboard: true
+
+entryPoints:
+  web:
+    address: ':80'
+  postgres:
+    address: ':5432'
+  redis:
+    address: ':6379'
+
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+  file:
+    filename: "./dynamic_conf.yml"
+    watch: true
+  providersThrottleDuration: 10s
+
+accessLog: {}
