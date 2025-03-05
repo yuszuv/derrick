@@ -3,24 +3,30 @@ networks:
     external: true
     name: ak_development
 
+volumes:
+  faktory_data:
+  postgres_data:
+  redis_data:
+
 services:
   traefik:
     image: "traefik:v3.3"
     container_name: "traefik"
     ports:
       - "80:80"
-      - "443:443"
-      - "5432:5432"
-      - "6379:6379"
       - "8080:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/localtime:/etc/localtime:ro
-      - ./certs:/etc/certs:ro
       - ./traefik/traefik.yml:/traefik.yml:ro
       - ./traefik/acme_letsencrypt.json:/acme_letsencrypt.json
       - ./traefik/tls_letsencrypt.json:/tls_letsencrypt.json
       - ./traefik/dynamic_conf.yml:/dynamic_conf.yml
+    labels:
+      traefik.enable: true
+      traefik.http.routers.traefik.entrypoints: web
+      traefik.http.routers.traefik.rule: Host(`traefik.localhost`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))
+      traefik.http.routers.traefik.service: api@internal
     networks:
       - ak_development
 
@@ -28,9 +34,10 @@ services:
     image: "traefik/whoami"
     container_name: "whoami"
     labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.whoami.rule=Host(`whoami.localhost`)"
-      - "traefik.http.routers.whoami.entrypoints=web"
+      traefik.enable: true
+      traefik.http.routers.whoami.rule: Host(`whoami.localhost`)
+      traefik.http.routers.whoami.entrypoints: web
+      traefik.http.services.whoami.loadbalancer.server.port: 80
     networks:
       - "ak_development"
 
@@ -40,77 +47,49 @@ services:
     ports:
       - 1025:1025
     labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.mailcatcher.rule=Host(`mailcatcher.localhost`)"
-      - "traefik.http.routers.mailcatcher.entryPoints=web"
-      - "traefik.http.routers.mailcatcher.service=mailcatcher"
-      - "traefik.http.services.mailcatcher.loadbalancer.server.port=1080"
+      traefik.enable: true
+      traefik.http.routers.mailcatcher.rule: Host(`mailcatcher.localhost`)
+      traefik.http.routers.mailcatcher.entryPoints: web
+      traefik.http.routers.mailcatcher.service: mailcatcher
+      traefik.http.services.mailcatcher.loadbalancer.server.port: 1080
     networks:
       - ak_development
 
+  faktory:
+    image: contribsys/faktory
+    container_name: faktory
+    ports:
+      - "127.0.0.1:7419:7419"
+    volumes:
+      - faktory_data:/var/lib/faktory/db
+    labels:
+      traefik.enable: true
+      traefik.http.routers.faktory.rule: Host(`faktory.localhost`)
+      traefik.http.routers.faktory.entryPoints: web
+      traefik.http.routers.faktory.service: faktory
+      traefik.http.services.faktory.loadbalancer.server.port: 7420
+    networks:
+      - ak_development
 
-  # postgres_14_5:
-  #   image: postgres:14.5
-  #   restart: unless-stopped
-  #   volumes:
-  #     # - ./db/init/:/docker-entrypoint-initdb.d
-  #     - ak_postgres_14_5_data:/var/lib/postgresql/data
-  #   # environment:
-  #   #   - POSTGRES_DB=sch_net_development
-  #   #   - POSTGRES_USER=${USER}
-  #   #   - POSTGRES_HOST_AUTH_METHOD=trust
-  #   #   - POSTGRES_PASSWORD=
-  #   labels:
-  #     - "traefik.enable=true"
-  #     - "traefik.http.routers.whoami.rule=Host(`postgres-14-5.localhost`)"
-  #     - "traefik.http.routers.whoami.entrypoints=postgres"
-  #   networks:
-  #     - "ak_development"
+  postgres:
+    image: postgres:14.6
+    container_name: postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init/:/docker-entrypoint-initdb.d
+    environment:
+      - POSTGRES_USER=${USER}
+      - POSTGRES_HOST_AUTH_METHOD=trust
+      - POSTGRES_PASSWORD=
 
-  # redis:
-  #   image: redis:latest
-  #   restart: unless-stopped
-  #   volumes:
-  #     - ak_redis:/data
-  #     - ./redis.conf:/usr/local/etc/redis/redis.conf
-  #   networks:
-  #     - ak_development
-  #   environment:
-  #     - REDIS_DISABLE_COMMANDS=FLUSHDB,FLUSHALL
-  #   labels:
-  #     - "traefik.enable=true"
-  #     # routers
-  #     - "traefik.tcp.routers.redis.rule=HostSNI(`*`)"
-  #     # - "traefik.tcp.routers.redis.tls=true"
-  #     # - "traefik.tcp.routers.redis.tls.passthrough=true"
-  #     - "traefik.tcp.routers.redis.entryPoints=redis"
-  #     - "traefik.tcp.routers.redis.service=redis"
-  #     # services (needed for TCP)
-  #     - "traefik.tcp.services.redis.loadbalancer.server.port=6379"
-
-
-  # redis-sub:
-  #   image: redis:latest
-  #   restart: unless-stopped
-  #   volumes:
-  #     - ./redis.conf:/usr/local/etc/redis/redis.conf
-  #   networks:
-  #     - ak_development
-  #   environment:
-  #     - REDIS_DISABLE_COMMANDS=FLUSHDB,FLUSHALL
-  #   labels:
-  #     - "traefik.enable=true"
-  #     - "traefik.tcp.routers.redis-foo.rule=HostSNI(`redis-foo.localhost`)"
-  #     - "traefik.tcp.routers.redis-foo.tls=true"
-  #     # - "traefik.tcp.routers.redis-foo.tls.certResolver=tls_resolver"
-  #     # - "traefik.tcp.routers.redis-foo.tls.passthrough=true"
-  #     - "traefik.tcp.routers.redis-foo.entryPoints=redis"
-  #     # - "traefik.tcp.routers.redis-foo.service=redis"
-  #     # services (needed for TCP)
-  #     # - "traefik.tcp.services.redis-foo.loadbalancer.server.port=6379"
-
-# volumes:
-#   ak_postgres_14_5_data:
-#     name: ak_postgres_14_5_data
-#   ak_redis:
-
+  redis:
+    image: redis:7.4
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data

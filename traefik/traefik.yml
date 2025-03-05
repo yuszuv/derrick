@@ -5,10 +5,6 @@ api:
 entryPoints:
   web:
     address: ':80'
-  postgres:
-    address: ':5432'
-  redis:
-    address: ':6379'
 
 providers:
   docker:
@@ -20,3 +16,11 @@ providers:
   providersThrottleDuration: 10s
 
 accessLog: {}
+
+# log:
+#   level: DEBUG
+
+# # without this dabase connections randomly fail with:
+# # 'Error while setting TCP connection deadline error="set tcp 172.18.0.4:5432: use of closed network connection"'
+# serversTransport:
+#   maxIdleConnsPerHost: 200

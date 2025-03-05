@@ -1,7 +1,4 @@
 tls:
-  certificates:
-    - certFile: "/etc/certs/local-cert.pem"
-      keyFile: "/etc/certs/local-key.pem"
   options:
     default:
       alpnProtocols:
@@ -9,15 +6,3 @@ tls:
         - h2
         - postgresql
         - redis
-tcp:
-  routers:
-    catchAll:
-      entryPoints:
-        - "postgres"
-      rule: "HostSNI(`*`)"
-      service: empty
-
-  services:
-    empty:
-      loadBalancer:
-        servers: {}
