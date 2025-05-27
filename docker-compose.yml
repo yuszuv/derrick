@@ -93,3 +93,19 @@ services:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
+
+  imgproxy:
+    image: ghcr.io/imgproxy/imgproxy:latest
+    container_name: imgproxy
+    restart: unless-stopped
+    profiles:
+      - cms
+      - images
+      - crm
+    labels:
+      traefik.enable: true
+      traefik.http.routers.imgproxy.rule: Host(`imgproxy.localhost`)
+      traefik.http.routers.imgproxy.entrypoints: web
+      traefik.http.services.imgproxy.loadbalancer.server.port: 8080
+    networks:
+      - ak_development
