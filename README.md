@@ -2,7 +2,7 @@
 
 ## Motivation
 
-There are so many repos, services, api, whatever at Austauschkompass, each requiring a set up database connection (or some other service). So normally you could bind the database ports differently for each project, but more naturally it would be to just have different hostnames for each service. Since using docker also let's you easily choose a specific version of a service, it would be cool to have docker services for that, so that I just can run `docker compose up -d` when I switch to the project und then I'm set up to develop.
+This repo provides a handful of services that can be used to develop the projects of Austauschkompass.
 
 ## Overview
 
@@ -18,6 +18,8 @@ This repo provides serveral services
 * [PostgreSQL](https://hub.docker.com/_/postgres), a relational database with advanced features. It comes with an init script (`postgres/init/init.sh`), that installs the following extensions
   * `hstore`
 * [Redis](https://hub.docker.com/_/redis), a key-value store
+* [ImgProxy](https://imgproxy.net/), a image processing server used to generate different versions of images
+* [MinIO](https://min.io/), a (AWS compatible) S3 store, used for storing images
 
 Every service stores it's data in a docker volume `${service_name}_data`.
 
@@ -26,3 +28,5 @@ The setup also defines a network `ak_development` to which all services are conn
 ## Usage
 
 Run `docker compose up` (or `... -d` to daemonize) to start all services. You could also start selected services by `docker comopse up ${service_name}`. To stop services, run `docker compose stop` or `docker compose stop ${service_name}`.
+
+We also make use of [docker profiles](https://docs.docker.com/compose/how-tos/profiles/) to selectively start services. At the moment, the `imgproxy` service has the profiles `cms`, `crm` and `images` assigned, so that service isn't started by default, but when running `docker compose --profile cms up`.
