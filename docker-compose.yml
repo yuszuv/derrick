@@ -8,11 +8,16 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
+  ollama_data:
+  jupyter_data:
+  pgadmin_data:
+  geoserver_data:
 
 services:
   traefik:
-    image: "traefik:v3.3"
+    image: "traefik:v3.6"
     container_name: "traefik"
+    restart: unless-stopped
     ports:
       - "80:80"
       - "8080:8080"
@@ -59,6 +64,7 @@ services:
   faktory:
     image: contribsys/faktory
     container_name: faktory
+    restart: unless-stopped
     ports:
       - "127.0.0.1:7419:7419"
     volumes:
@@ -73,7 +79,7 @@ services:
       - ak_development
 
   postgres:
-    image: postgres:14.6
+    image: postgis/postgis:17-3.5
     container_name: postgres
     restart: unless-stopped
     ports:
@@ -85,6 +91,103 @@ services:
       - POSTGRES_USER=${USER}
       - POSTGRES_HOST_AUTH_METHOD=trust
       - POSTGRES_PASSWORD=
+    networks:
+      - ak_development
+
+  jupyter:
+    image: quay.io/jupyter/scipy-notebook:2025-09-02
+    container_name: jupyter
+    restart: unless-stopped
+    profiles:
+      - geo
+    user: root
+    volumes:
+      - ./notebooks:/home/jovyan/work
+      - jupyter_data:/home/jovyan/.local
+    environment:
+      - JUPYTER_ENABLE_LAB=yes
+      - CHOWN_HOME=yes
+    labels:
+      traefik.enable: true
+      traefik.http.routers.jupyter.rule: Host(`jupyter.localhost`)
+      traefik.http.routers.jupyter.entryPoints: web
+      traefik.http.routers.jupyter.service: jupyter
+      traefik.http.services.jupyter.loadbalancer.server.port: 8888
+    networks:
+      - ak_development
+    depends_on:
+      - postgres
+
+  pgadmin:
+    image: dpage/pgadmin4:9
+    container_name: pgadmin
+    restart: unless-stopped
+    profiles:
+      - geo
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@localhost
+      - PGADMIN_DEFAULT_PASSWORD=admin
+      - PGADMIN_CONFIG_SERVER_MODE=False
+    labels:
+      traefik.enable: true
+      traefik.http.routers.pgadmin.rule: Host(`pgadmin.localhost`)
+      traefik.http.routers.pgadmin.entryPoints: web
+      traefik.http.routers.pgadmin.service: pgadmin
+      traefik.http.services.pgadmin.loadbalancer.server.port: 80
+    networks:
+      - ak_development
+
+  geoserver:
+    image: docker.osgeo.org/geoserver:2.27.x
+    container_name: geoserver
+    restart: unless-stopped
+    profiles:
+      - geo
+    volumes:
+      - geoserver_data:/opt/geoserver_data
+    environment:
+      - SKIP_DEMO_DATA=true
+    labels:
+      traefik.enable: true
+      traefik.http.routers.geoserver.rule: Host(`geoserver.localhost`)
+      traefik.http.routers.geoserver.entryPoints: web
+      traefik.http.routers.geoserver.service: geoserver
+      traefik.http.services.geoserver.loadbalancer.server.port: 8080
+    networks:
+      - ak_development
+
+  martin:
+    image: ghcr.io/maplibre/martin:v0.14
+    container_name: martin
+    restart: unless-stopped
+    profiles:
+      - geo
+    command: --config /config/martin.yaml
+    volumes:
+      - ./martin:/config
+    environment:
+      - DATABASE_URL=postgresql://${USER}@postgres:5432/postgres
+    labels:
+      traefik.enable: true
+      traefik.http.routers.martin.rule: Host(`martin.localhost`)
+      traefik.http.routers.martin.entryPoints: web
+      traefik.http.routers.martin.service: martin
+      traefik.http.services.martin.loadbalancer.server.port: 3000
+    networks:
+      - ak_development
+    depends_on:
+      - postgres
+
+  mariadb:
+    image: mariadb
+    container_name: mariadb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      - MARIADB_ROOT_PASSWORD=${MARIA_DB_PASS}
 
   redis:
     image: redis:7.4
@@ -113,19 +216,27 @@ services:
 
   minio:
     image: quay.io/minio/minio:RELEASE.2025-05-24T17-08-30Z
+    restart: unless-stopped
     volumes:
       - minio_data:/data
-    command: server --console-address ":9001" --address ":80" /data
+    command: server --console-address ":9001" /data
     hostname: minio.localhost
     ports:
+      - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
-    labels:
-      traefik.enable: true
-      traefik.http.routers.minio.rule: Host(`minio.localhost`)
-      traefik.http.routers.minio.entrypoints: web
-      traefik.http.services.minio.loadbalancer.server.port: 80
+      MINIO_HTTP_TRACE: /dev/stdout
     networks:
       - ak_development
+
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+

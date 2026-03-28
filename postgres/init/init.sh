@@ -22,6 +22,8 @@ DATABASES=(
 
 EXTENSIONS=(
   hstore
+  postgis
+  postgis_topology
 )
 
 function create_database() {
@@ -35,10 +37,11 @@ EOSQL
 }
 
 function create_extension() {
-	local extension=$1
-	echo " installing extension '$extension'"
-	psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-EOSQL
-	    CREATE EXTENSION IF NOT EXISTS hstore;
+	local database=$1
+	local extension=$2
+	echo " installing extension '$extension' on '$database'"
+	psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$database" <<-EOSQL
+	    CREATE EXTENSION IF NOT EXISTS $extension;
 EOSQL
 }
 
@@ -51,7 +54,9 @@ fi
 
 if [ ${#EXTENSIONS[@]} -gt 0 ]; then
 	echo "Installing extensions for local development"
-	for ext in "${EXTENSIONS[@]}" ; do
-		create_extension $ext
+	for db in "${DATABASES[@]}" ; do
+		for ext in "${EXTENSIONS[@]}" ; do
+			create_extension $db $ext
+		done
 	done
 fi

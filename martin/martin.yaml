@@ -1,0 +1,12 @@
+# Martin vector tile server configuration
+# https://maplibre.org/martin/
+
+listen_addresses: "0.0.0.0:3000"
+
+postgres:
+  - connection_string: ${DATABASE_URL}
+    auto_publish:
+      tables:
+        # Publish all tables with geometry columns automatically
+        from_schemas:
+          - public
