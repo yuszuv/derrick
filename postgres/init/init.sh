@@ -4,20 +4,6 @@ set -e
 set -u
 
 DATABASES=(
-  sch_net_development
-  sch_net_test
-  sch_de_development
-  sch_de_test
-  ak_order_api_development
-  ak_order_api_test
-  sprachreisen_ratgeber_development
-  sprachreisen_ratgeber_test
-  ak_cms_api_development
-  ak_cms_api_test
-  sprr_development
-  sprachreisen_test
-  crm_api_development
-  crm_api_test
 )
 
 EXTENSIONS=(

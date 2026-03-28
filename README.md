@@ -1,32 +1,129 @@
-# Docker stack for developing AustauschKompass projects
+# SOKO Bahn — shared dev stack for sterni projects
 
-## Motivation
+Provides containerized infrastructure services for local development of [sterni](https://sternprodukt.de) projects. Individual projects (e.g. `postgis`) connect to this stack instead of managing their own databases, queues, and mail.
 
-This repo provides a handful of services that can be used to develop the projects of Austauschkompass.
+## Prerequisites
 
-## Overview
+Run the setup script once after cloning:
 
-This repo provides serveral services
+```bash
+cp .env.example .env   # fill in credentials
+./setup.sh             # creates the sterni_development Docker network
+```
 
-### Utilities
+## Services
 
-* [Traefik](https://doc.traefik.io/traefik/), a reverse proxy that maps all incoming requests to the corresponding service (a specific postgres instance e.g.). It comes with a dashboard at `http://localhost:8080`
-* [Mailcatcher](https://github.com/sj26/mailcatcher), a tool to intercept email locally with a dashboard at `http://mailcatcher.localhost`
+### Always-on
 
-### Data persistence
-* [Faktory](https://github.com/contribsys/faktory/), a background worker queue
-* [PostgreSQL](https://hub.docker.com/_/postgres), a relational database with advanced features. It comes with an init script (`postgres/init/init.sh`), that installs the following extensions
-  * `hstore`
-* [Redis](https://hub.docker.com/_/redis), a key-value store
-* [ImgProxy](https://imgproxy.net/), a image processing server used to generate different versions of images
-* [MinIO](https://min.io/), a (AWS compatible) S3 store, used for storing images
+| Service | URL / Port | Purpose |
+|---|---|---|
+| [Traefik](https://doc.traefik.io/traefik/) | `traefik.localhost` | Reverse proxy + dashboard |
+| [Mailcatcher](https://github.com/sj26/mailcatcher) | `mailcatcher.localhost` · SMTP `:1025` | Catches outgoing mail in development |
+| [PostgreSQL](https://registry.hub.docker.com/r/postgis/postgis) + PostGIS | `127.0.0.1:5432` | Relational DB with spatial extensions (`hstore`, `postgis`, `postgis_topology`) |
+| [MariaDB](https://hub.docker.com/_/mariadb) | `127.0.0.1:3306` | MySQL-compatible DB |
+| [Redis](https://hub.docker.com/_/redis) | `127.0.0.1:6379` | Key-value store / cache |
+| [Faktory](https://github.com/contribsys/faktory) | `faktory.localhost` · API `:7419` | Background job queue |
+| [MinIO](https://min.io/) | `127.0.0.1:9000` · Console `:9001` | S3-compatible object storage |
+| [Ollama](https://ollama.com/) | `127.0.0.1:11434` | Local LLM inference |
 
-Every service stores it's data in a docker volume `${service_name}_data`.
+### Profile: `geo`
 
-The setup also defines a network `ak_development` to which all services are connected and get their DNS names through it.
+GIS services for spatial development and QGIS workflows:
+
+| Service | URL | Purpose |
+|---|---|---|
+| [JupyterLab](https://jupyter.org/) | `jupyter.localhost` | Notebooks with scipy/pandas; connects to PostGIS |
+| [PgAdmin 4](https://www.pgadmin.org/) | `pgadmin.localhost` | PostGIS GUI, geometry viewer (admin@localhost / admin) |
+| [GeoServer](https://geoserver.org/) | `geoserver.localhost` | Publishes PostGIS tables as WMS/WFS for QGIS |
+| [Martin](https://maplibre.org/martin/) | `martin.localhost` | Vector tile server, auto-discovers PostGIS geometry columns |
+
+### Profile: `cms` / `crm` / `images`
+
+| Service | URL | Purpose |
+|---|---|---|
+| [ImgProxy](https://imgproxy.net/) | `imgproxy.localhost` | On-the-fly image processing |
 
 ## Usage
 
-Run `docker compose up` (or `... -d` to daemonize) to start all services. You could also start selected services by `docker comopse up ${service_name}`. To stop services, run `docker compose stop` or `docker compose stop ${service_name}`.
+```bash
+# Start all always-on services:
+docker compose up -d
 
-We also make use of [docker profiles](https://docs.docker.com/compose/how-tos/profiles/) to selectively start services. At the moment, the `imgproxy` service has the profiles `cms`, `crm` and `images` assigned, so that service isn't started by default, but when running `docker compose --profile cms up`.
+# Start a specific service:
+docker compose up -d postgres redis
+
+# Start with GIS services:
+docker compose --profile geo up -d
+
+# Stop everything:
+docker compose down
+
+# Reset all data (drops volumes):
+docker compose down -v
+```
+
+### Maintenance
+
+```bash
+# Show running containers and their status:
+docker compose ps
+
+# Follow logs for all services:
+docker compose logs -f
+
+# Follow logs for a specific service:
+docker compose logs -f postgres
+
+# Open a psql shell:
+docker compose exec postgres psql -U $USER
+
+# Open a Redis CLI:
+docker compose exec redis redis-cli
+
+# Restart a single service:
+docker compose restart postgres
+
+# Pull latest images (then recreate):
+docker compose pull
+docker compose up -d
+
+# List volumes:
+docker volume ls | grep soko_bahn
+
+# Inspect disk usage:
+docker system df
+```
+
+### Connecting a project
+
+In a project like `postgis`, point services at the running stack:
+
+```bash
+# PostgreSQL
+DATABASE_URL=postgresql://$USER@127.0.0.1:5432/postgis_development
+
+# Redis
+REDIS_URL=redis://127.0.0.1:6379
+
+# SMTP (Mailcatcher)
+SMTP_HOST=127.0.0.1
+SMTP_PORT=1025
+```
+
+The project's app container should join the `sterni_development` network to use DNS names (`postgres`, `redis`, `mailcatcher`) instead of host ports.
+
+## PostgreSQL databases
+
+Databases are provisioned at first startup via `postgres/init/init.sh`. Each project gets a `_development` and `_test` database. All databases have `hstore`, `postgis`, and `postgis_topology` installed.
+
+To add a new project database, append to the `DATABASES` array in `postgres/init/init.sh` and recreate the container:
+
+```bash
+docker compose rm -sf postgres && docker compose up -d postgres
+```
+
+> Note: init scripts only run on an empty data directory. Use `docker compose down -v` to fully reset.
+
+## Data persistence
+
+Each service stores data in a named Docker volume (`postgres_data`, `redis_data`, etc.). Volumes survive `docker compose down` but are removed by `docker compose down -v`.

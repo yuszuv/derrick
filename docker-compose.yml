@@ -1,7 +1,7 @@
 networks:
-  ak_development:
+  sterni_development:
     external: true
-    name: ak_development
+    name: sterni_development
 
 volumes:
   faktory_data:
@@ -34,7 +34,7 @@ services:
       traefik.http.routers.traefik.rule: Host(`traefik.localhost`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))
       traefik.http.routers.traefik.service: api@internal
     networks:
-      - ak_development
+      - sterni_development
 
   whoami:
     image: "traefik/whoami"
@@ -45,7 +45,7 @@ services:
       traefik.http.routers.whoami.entrypoints: web
       traefik.http.services.whoami.loadbalancer.server.port: 80
     networks:
-      - "ak_development"
+      - "sterni_development"
 
   mailcatcher:
     image: sj26/mailcatcher
@@ -59,7 +59,7 @@ services:
       traefik.http.routers.mailcatcher.service: mailcatcher
       traefik.http.services.mailcatcher.loadbalancer.server.port: 1080
     networks:
-      - ak_development
+      - sterni_development
 
   faktory:
     image: contribsys/faktory
@@ -76,7 +76,7 @@ services:
       traefik.http.routers.faktory.service: faktory
       traefik.http.services.faktory.loadbalancer.server.port: 7420
     networks:
-      - ak_development
+      - sterni_development
 
   postgres:
     image: postgis/postgis:17-3.5
@@ -91,8 +91,14 @@ services:
       - POSTGRES_USER=${USER}
       - POSTGRES_HOST_AUTH_METHOD=trust
       - POSTGRES_PASSWORD=
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
     networks:
-      - ak_development
+      - sterni_development
 
   jupyter:
     image: quay.io/jupyter/scipy-notebook:2025-09-02
@@ -114,9 +120,10 @@ services:
       traefik.http.routers.jupyter.service: jupyter
       traefik.http.services.jupyter.loadbalancer.server.port: 8888
     networks:
-      - ak_development
+      - sterni_development
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   pgadmin:
     image: dpage/pgadmin4:9
@@ -127,8 +134,8 @@ services:
     volumes:
       - pgadmin_data:/var/lib/pgadmin
     environment:
-      - PGADMIN_DEFAULT_EMAIL=admin@localhost
-      - PGADMIN_DEFAULT_PASSWORD=admin
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_DEFAULT_EMAIL}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_DEFAULT_PASSWORD}
       - PGADMIN_CONFIG_SERVER_MODE=False
     labels:
       traefik.enable: true
@@ -137,7 +144,7 @@ services:
       traefik.http.routers.pgadmin.service: pgadmin
       traefik.http.services.pgadmin.loadbalancer.server.port: 80
     networks:
-      - ak_development
+      - sterni_development
 
   geoserver:
     image: docker.osgeo.org/geoserver:2.27.x
@@ -156,7 +163,7 @@ services:
       traefik.http.routers.geoserver.service: geoserver
       traefik.http.services.geoserver.loadbalancer.server.port: 8080
     networks:
-      - ak_development
+      - sterni_development
 
   martin:
     image: ghcr.io/maplibre/martin:v0.14
@@ -176,18 +183,27 @@ services:
       traefik.http.routers.martin.service: martin
       traefik.http.services.martin.loadbalancer.server.port: 3000
     networks:
-      - ak_development
+      - sterni_development
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   mariadb:
-    image: mariadb
+    image: mariadb:11.4
     container_name: mariadb
     restart: unless-stopped
     ports:
       - "127.0.0.1:3306:3306"
     environment:
       - MARIADB_ROOT_PASSWORD=${MARIA_DB_PASS}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - sterni_development
 
   redis:
     image: redis:7.4
@@ -197,9 +213,16 @@ services:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - sterni_development
 
   imgproxy:
-    image: ghcr.io/imgproxy/imgproxy:latest
+    image: ghcr.io/imgproxy/imgproxy:v3
     container_name: imgproxy
     restart: unless-stopped
     profiles:
@@ -212,10 +235,11 @@ services:
       traefik.http.routers.imgproxy.entrypoints: web
       traefik.http.services.imgproxy.loadbalancer.server.port: 8080
     networks:
-      - ak_development
+      - sterni_development
 
   minio:
     image: quay.io/minio/minio:RELEASE.2025-05-24T17-08-30Z
+    container_name: minio
     restart: unless-stopped
     volumes:
       - minio_data:/data
@@ -225,18 +249,26 @@ services:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_HTTP_TRACE: /dev/stdout
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks:
-      - ak_development
+      - sterni_development
 
   ollama:
-    image: ollama/ollama
+    image: ollama/ollama:0.6
     container_name: ollama
     restart: unless-stopped
     ports:
       - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
+    networks:
+      - sterni_development
 
