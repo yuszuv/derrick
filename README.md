@@ -1,6 +1,8 @@
-# SOKO Bahn — shared dev stack for sterni projects
+# derrick — shared local dev stack
 
-Provides containerized infrastructure services for local development of [sterni](https://sternprodukt.de) projects. Individual projects (e.g. `postgis`) connect to this stack instead of managing their own databases, queues, and mail.
+Provides containerized infrastructure services for local development. Individual projects connect to this stack instead of managing their own databases, queues, and mail.
+
+> **Security note:** This stack runs with no authentication (PostgreSQL uses trust auth, Traefik dashboard is open) and is intended **exclusively for `localhost` development**. Do not expose it to a network.
 
 ## Prerequisites
 
@@ -8,7 +10,7 @@ Run the setup script once after cloning:
 
 ```bash
 cp .env.example .env   # fill in credentials
-./setup.sh             # creates the sterni_development Docker network
+./setup.sh             # creates the dev_stack Docker network
 ```
 
 ## Services
@@ -88,7 +90,7 @@ docker compose pull
 docker compose up -d
 
 # List volumes:
-docker volume ls | grep soko_bahn
+docker volume ls | grep derrick
 
 # Inspect disk usage:
 docker system df
@@ -110,7 +112,7 @@ SMTP_HOST=127.0.0.1
 SMTP_PORT=1025
 ```
 
-The project's app container should join the `sterni_development` network to use DNS names (`postgres`, `redis`, `mailcatcher`) instead of host ports.
+The project's app container should join the `dev_stack` network to use DNS names (`postgres`, `redis`, `mailcatcher`) instead of host ports.
 
 ## PostgreSQL databases
 

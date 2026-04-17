@@ -1,7 +1,7 @@
 networks:
-  sterni_development:
+  dev_stack:
     external: true
-    name: sterni_development
+    name: dev_stack
 
 volumes:
   faktory_data:
@@ -34,7 +34,7 @@ services:
       traefik.http.routers.traefik.rule: Host(`traefik.localhost`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))
       traefik.http.routers.traefik.service: api@internal
     networks:
-      - sterni_development
+      - dev_stack
 
   whoami:
     image: "traefik/whoami"
@@ -45,7 +45,7 @@ services:
       traefik.http.routers.whoami.entrypoints: web
       traefik.http.services.whoami.loadbalancer.server.port: 80
     networks:
-      - "sterni_development"
+      - "dev_stack"
 
   mailcatcher:
     image: sj26/mailcatcher
@@ -59,7 +59,7 @@ services:
       traefik.http.routers.mailcatcher.service: mailcatcher
       traefik.http.services.mailcatcher.loadbalancer.server.port: 1080
     networks:
-      - sterni_development
+      - dev_stack
 
   faktory:
     image: contribsys/faktory
@@ -76,7 +76,7 @@ services:
       traefik.http.routers.faktory.service: faktory
       traefik.http.services.faktory.loadbalancer.server.port: 7420
     networks:
-      - sterni_development
+      - dev_stack
 
   postgres:
     image: postgis/postgis:17-3.5
@@ -98,7 +98,7 @@ services:
       retries: 10
       start_period: 15s
     networks:
-      - sterni_development
+      - dev_stack
 
   jupyter:
     image: quay.io/jupyter/scipy-notebook:2025-09-02
@@ -120,7 +120,7 @@ services:
       traefik.http.routers.jupyter.service: jupyter
       traefik.http.services.jupyter.loadbalancer.server.port: 8888
     networks:
-      - sterni_development
+      - dev_stack
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,7 +144,7 @@ services:
       traefik.http.routers.pgadmin.service: pgadmin
       traefik.http.services.pgadmin.loadbalancer.server.port: 80
     networks:
-      - sterni_development
+      - dev_stack
 
   geoserver:
     image: docker.osgeo.org/geoserver:2.27.x
@@ -163,7 +163,7 @@ services:
       traefik.http.routers.geoserver.service: geoserver
       traefik.http.services.geoserver.loadbalancer.server.port: 8080
     networks:
-      - sterni_development
+      - dev_stack
 
   martin:
     image: ghcr.io/maplibre/martin:v0.14
@@ -183,7 +183,7 @@ services:
       traefik.http.routers.martin.service: martin
       traefik.http.services.martin.loadbalancer.server.port: 3000
     networks:
-      - sterni_development
+      - dev_stack
     depends_on:
       postgres:
         condition: service_healthy
@@ -203,7 +203,7 @@ services:
       retries: 10
       start_period: 15s
     networks:
-      - sterni_development
+      - dev_stack
 
   redis:
     image: redis:7.4
@@ -219,7 +219,7 @@ services:
       timeout: 3s
       retries: 5
     networks:
-      - sterni_development
+      - dev_stack
 
   imgproxy:
     image: ghcr.io/imgproxy/imgproxy:v3
@@ -235,7 +235,7 @@ services:
       traefik.http.routers.imgproxy.entrypoints: web
       traefik.http.services.imgproxy.loadbalancer.server.port: 8080
     networks:
-      - sterni_development
+      - dev_stack
 
   minio:
     image: quay.io/minio/minio:RELEASE.2025-05-24T17-08-30Z
@@ -259,7 +259,7 @@ services:
       retries: 5
       start_period: 10s
     networks:
-      - sterni_development
+      - dev_stack
 
   ollama:
     image: ollama/ollama:0.6
@@ -270,5 +270,5 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     networks:
-      - sterni_development
+      - dev_stack
 

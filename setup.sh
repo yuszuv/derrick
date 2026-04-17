@@ -2,11 +2,11 @@
 set -e
 
 # Create the shared Docker network if it doesn't exist
-if ! docker network inspect sterni_development >/dev/null 2>&1; then
-  echo "Creating Docker network sterni_development..."
-  docker network create sterni_development
+if ! docker network inspect dev_stack >/dev/null 2>&1; then
+  echo "Creating Docker network dev_stack..."
+  docker network create dev_stack
 else
-  echo "Network sterni_development already exists."
+  echo "Network dev_stack already exists."
 fi
 
 # Create local directories that are bind-mounted but gitignored

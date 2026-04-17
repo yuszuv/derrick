@@ -2,5 +2,4 @@ postgres/data/
 notebooks/
 .env
 .ruby-lsp/
-.claude/settings.local.json
-.claude/agent-memory/
+.claude/
