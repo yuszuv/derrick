@@ -126,6 +126,10 @@ docker compose rm -sf postgres && docker compose up -d postgres
 
 > Note: init scripts only run on an empty data directory. Use `docker compose down -v` to fully reset.
 
+---
+
+Named after [Derrick](https://www.derrick-fanclub.de/der-zeichentrickfilm/index.html), the beloved German detective series. There is [an animated film](https://www.derrick-fanclub.de/der-zeichentrickfilm/index.html) where backup singers keep getting murdered during a song contest. Rated 6+.
+
 ## Data persistence
 
 Each service stores data in a named Docker volume (`postgres_data`, `redis_data`, etc.). Volumes survive `docker compose down` but are removed by `docker compose down -v`.
