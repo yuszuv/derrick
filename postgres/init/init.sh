@@ -4,6 +4,9 @@ set -e
 set -u
 
 DATABASES=(
+  gruene_seiten_development
+  gruene_seiten_test
+  fnord
 )
 
 EXTENSIONS=(
@@ -31,18 +34,9 @@ function create_extension() {
 EOSQL
 }
 
-if [ ${#DATABASES[@]} -gt 0 ]; then
-	echo "Creating databases for local development"
-	for db in "${DATABASES[@]}" ; do
-		create_database $db
+for db in "${DATABASES[@]}" ; do
+	create_database $db
+	for ext in "${EXTENSIONS[@]}" ; do
+		create_extension $db $ext
 	done
-fi
-
-if [ ${#EXTENSIONS[@]} -gt 0 ]; then
-	echo "Installing extensions for local development"
-	for db in "${DATABASES[@]}" ; do
-		for ext in "${EXTENSIONS[@]}" ; do
-			create_extension $db $ext
-		done
-	done
-fi
+done
