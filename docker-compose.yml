@@ -12,6 +12,10 @@ volumes:
   jupyter_data:
   pgadmin_data:
   geoserver_data:
+  comfyui_models:
+  comfyui_output:
+  neo4j_data:
+  neo4j_logs:
 
 services:
   traefik:
@@ -39,6 +43,8 @@ services:
   whoami:
     image: "traefik/whoami"
     container_name: "whoami"
+    profiles:
+      - debug
     labels:
       traefik.enable: true
       traefik.http.routers.whoami.rule: Host(`whoami.localhost`)
@@ -50,6 +56,8 @@ services:
   mailcatcher:
     image: sj26/mailcatcher
     restart: unless-stopped
+    profiles:
+      - mail
     ports:
       - 1025:1025
     labels:
@@ -65,6 +73,8 @@ services:
     image: contribsys/faktory
     container_name: faktory
     restart: unless-stopped
+    profiles:
+      - jobs
     ports:
       - "127.0.0.1:7419:7419"
     volumes:
@@ -226,9 +236,16 @@ services:
     container_name: imgproxy
     restart: unless-stopped
     profiles:
-      - cms
-      - images
-      - crm
+      - afn
+    environment:
+      IMGPROXY_KEY: ${IMGPROXY_KEY}
+      IMGPROXY_SALT: ${IMGPROXY_SALT}
+      IMGPROXY_USE_S3: "true"
+      IMGPROXY_S3_REGION: us-east-1
+      IMGPROXY_S3_ENDPOINT: http://minio:9000
+      IMGPROXY_S3_ENDPOINT_USE_PATH_STYLE: "true"
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
     labels:
       traefik.enable: true
       traefik.http.routers.imgproxy.rule: Host(`imgproxy.localhost`)
@@ -241,6 +258,8 @@ services:
     image: quay.io/minio/minio:RELEASE.2025-05-24T17-08-30Z
     container_name: minio
     restart: unless-stopped
+    profiles:
+      - s3
     volumes:
       - minio_data:/data
     command: server --console-address ":9001" /data
@@ -262,13 +281,64 @@ services:
       - dev_stack
 
   ollama:
-    image: ollama/ollama:0.6
+    image: ollama/ollama:0.21.2
     container_name: ollama
     restart: unless-stopped
+    profiles:
+      - llm
     ports:
       - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
+    networks:
+      - dev_stack
+
+  comfyui:
+    image: yanwk/comfyui-boot:cpu
+    container_name: comfyui
+    restart: unless-stopped
+    profiles:
+      - ai-image
+    environment:
+      - CLI_ARGS=--cpu
+    volumes:
+      - comfyui_models:/root/ComfyUI/models
+      - comfyui_output:/root/ComfyUI/output
+    labels:
+      traefik.enable: true
+      traefik.http.routers.comfyui.rule: Host(`comfyui.localhost`)
+      traefik.http.routers.comfyui.entryPoints: web
+      traefik.http.routers.comfyui.service: comfyui
+      traefik.http.services.comfyui.loadbalancer.server.port: 8188
+    networks:
+      - dev_stack
+
+  neo4j:
+    image: neo4j:5-community
+    container_name: neo4j
+    restart: unless-stopped
+    profiles:
+      - graph
+    ports:
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+    environment:
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD}
+      - NEO4J_server_memory_heap_max__size=1G
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    labels:
+      traefik.enable: true
+      traefik.http.routers.neo4j.rule: Host(`neo4j.localhost`)
+      traefik.http.routers.neo4j.entryPoints: web
+      traefik.http.routers.neo4j.service: neo4j
+      traefik.http.services.neo4j.loadbalancer.server.port: 7474
     networks:
       - dev_stack
 

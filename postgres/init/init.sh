@@ -7,6 +7,7 @@ DATABASES=(
   gruene_seiten_development
   gruene_seiten_test
   fnord
+  comic_studio
 )
 
 EXTENSIONS=(

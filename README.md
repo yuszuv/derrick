@@ -45,6 +45,22 @@ GIS services for spatial development and QGIS workflows:
 |---|---|---|
 | [ImgProxy](https://imgproxy.net/) | `imgproxy.localhost` | On-the-fly image processing |
 
+### Profile: `ai-image`
+
+Stable Diffusion inference backend for apps that want to generate images locally on CPU:
+
+| Service | URL | Purpose |
+|---|---|---|
+| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) (CPU) | `comfyui.localhost` | SDXL + LoRA inference. Expect several minutes per image on CPU |
+
+```bash
+docker compose --profile ai-image up -d comfyui
+```
+
+Put `sd_xl_base_1.0.safetensors` into the `comfyui_models` volume under `checkpoints/`, and LoRA files under `loras/`. For GPU inference deploy ComfyUI on a GPU host via the `comfyui` role in `~/137/bmeise`.
+
+Apps using this backend (e.g. [`~/137/spielwiese/aljaffee`](../spielwiese/aljaffee)) join the `dev_stack` network and reach ComfyUI at `http://comfyui:8188`.
+
 ## Usage
 
 ```bash
