@@ -14,8 +14,28 @@ volumes:
   geoserver_data:
   comfyui_models:
   comfyui_output:
-  neo4j_data:
-  neo4j_logs:
+  neo4j_achtzehnvierzig_data:
+  neo4j_achtzehnvierzig_logs:
+  neo4j_afn_data:
+  neo4j_afn_logs:
+
+x-neo4j: &neo4j
+  image: neo4j:5-community
+  restart: unless-stopped
+  environment:
+    NEO4J_AUTH: "neo4j/${NEO4J_PASSWORD}"
+    NEO4J_PLUGINS: '["apoc", "graph-data-science"]'
+    NEO4J_server_memory_heap_max__size: 1G
+    NEO4J_dbms_security_procedures_unrestricted: "apoc.*,gds.*"
+    NEO4J_dbms_security_procedures_allowlist: "apoc.*,gds.*"
+  healthcheck:
+    test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 30s
+  networks:
+    - dev_stack
 
 services:
   traefik:
@@ -313,32 +333,37 @@ services:
     networks:
       - dev_stack
 
-  neo4j:
-    image: neo4j:5-community
-    container_name: neo4j
-    restart: unless-stopped
+  neo4j-achtzehnvierzig:
+    <<: *neo4j
+    container_name: neo4j-achtzehnvierzig
     profiles:
-      - graph
+      - achtzehnvierzig
     ports:
       - "127.0.0.1:7687:7687"
     volumes:
-      - neo4j_data:/data
-      - neo4j_logs:/logs
-    environment:
-      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD}
-      - NEO4J_server_memory_heap_max__size=1G
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
+      - neo4j_achtzehnvierzig_data:/data
+      - neo4j_achtzehnvierzig_logs:/logs
     labels:
       traefik.enable: true
-      traefik.http.routers.neo4j.rule: Host(`neo4j.localhost`)
-      traefik.http.routers.neo4j.entryPoints: web
-      traefik.http.routers.neo4j.service: neo4j
-      traefik.http.services.neo4j.loadbalancer.server.port: 7474
-    networks:
-      - dev_stack
+      traefik.http.routers.neo4j-achtzehnvierzig.rule: Host(`neo4j-achtzehnvierzig.localhost`)
+      traefik.http.routers.neo4j-achtzehnvierzig.entryPoints: web
+      traefik.http.routers.neo4j-achtzehnvierzig.service: neo4j-achtzehnvierzig
+      traefik.http.services.neo4j-achtzehnvierzig.loadbalancer.server.port: 7474
+
+  neo4j-afn:
+    <<: *neo4j
+    container_name: neo4j-afn
+    profiles:
+      - afn
+    ports:
+      - "127.0.0.1:7688:7687"
+    volumes:
+      - neo4j_afn_data:/data
+      - neo4j_afn_logs:/logs
+    labels:
+      traefik.enable: true
+      traefik.http.routers.neo4j-afn.rule: Host(`neo4j-afn.localhost`)
+      traefik.http.routers.neo4j-afn.entryPoints: web
+      traefik.http.routers.neo4j-afn.service: neo4j-afn
+      traefik.http.services.neo4j-afn.loadbalancer.server.port: 7474
 
