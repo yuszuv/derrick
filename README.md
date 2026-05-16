@@ -1,10 +1,10 @@
-# derrick — shared local dev stack
+# derrick - shared local dev stack
 
-Provides containerized infrastructure services for local development. Individual projects connect to this stack instead of managing their own databases, queues, and mail.
+Containerized infrastructure for local development. Individual projects connect to this stack instead of each managing their own databases, queues, mail sink, object storage, AI backends, or GIS tools.
 
-> **Security note:** This stack runs with no authentication (PostgreSQL uses trust auth, Traefik dashboard is open) and is intended **exclusively for `localhost` development**. Do not expose it to a network.
+> **Security note:** This stack runs with development defaults and little or no authentication, for example PostgreSQL trust auth and an open Traefik dashboard. Use it only on `localhost`; do not expose it to a network.
 
-## Prerequisites
+## Quick Start
 
 Run the setup script once after cloning:
 
@@ -13,108 +13,208 @@ cp .env.example .env   # fill in credentials
 ./setup.sh             # creates the dev_stack Docker network
 ```
 
-## Services
+Start the core stack:
 
-### Always-on
+```bash
+docker compose up -d
+```
+
+Start optional infrastructure by enabling profiles:
+
+```bash
+docker compose --profile media up -d
+docker compose --profile geo --profile science up -d
+docker compose --profile ai up -d
+```
+
+Stop everything:
+
+```bash
+docker compose down
+```
+
+## Service Groups
+
+### Core
+
+Core services are started by `docker compose up -d`.
 
 | Service | URL / Port | Purpose |
 |---|---|---|
 | [Traefik](https://doc.traefik.io/traefik/) | `traefik.localhost` | Reverse proxy + dashboard |
-| [Mailcatcher](https://github.com/sj26/mailcatcher) | `mailcatcher.localhost` · SMTP `:1025` | Catches outgoing mail in development |
 | [PostgreSQL](https://registry.hub.docker.com/r/postgis/postgis) + PostGIS | `127.0.0.1:5432` | Relational DB with spatial extensions (`hstore`, `postgis`, `postgis_topology`) |
 | [MariaDB](https://hub.docker.com/_/mariadb) | `127.0.0.1:3306` | MySQL-compatible DB |
 | [Redis](https://hub.docker.com/_/redis) | `127.0.0.1:6379` | Key-value store / cache |
-| [Faktory](https://github.com/contribsys/faktory) | `faktory.localhost` · API `:7419` | Background job queue |
-| [MinIO](https://min.io/) | `127.0.0.1:9000` · Console `:9001` | S3-compatible object storage |
-| [Ollama](https://ollama.com/) | `127.0.0.1:11434` | Local LLM inference |
 
-### Profile: `geo`
+### Optional Profiles
 
-GIS services for spatial development and QGIS workflows:
+Docker Compose profiles keep the default stack small. Services with a `profiles` entry are skipped by `docker compose up -d` and only start when their profile is enabled. This lets each project opt into the extra infrastructure it needs without running every database, queue, AI backend, and GIS tool all the time.
+
+| Profile | Services | Purpose |
+|---|---|---|
+| `mail` | Mailcatcher | SMTP sink for development mail |
+| `jobs` | Faktory | Background job queue |
+| `s3` | MinIO | S3-compatible object storage |
+| `media` | MinIO, ImgProxy | Local object storage plus on-the-fly image processing |
+| `science` | JupyterLab | Scientific notebooks with scipy/pandas |
+| `geo` | PgAdmin, GeoServer, Martin | GIS, PostGIS inspection and map services |
+| `ai` | Ollama, ComfyUI | Local text and image-generation backends |
+| `graph` | Neo4j instances | Graph database services |
+| `debug` | whoami | Reverse-proxy smoke test |
+
+Profiles can be combined:
+
+```bash
+docker compose --profile s3 --profile ai --profile mail up -d
+```
+
+## Profile Details
+
+### Mail
+
+```bash
+docker compose --profile mail up -d
+```
+
+| Service | URL / Port | Purpose |
+|---|---|---|
+| [Mailcatcher](https://github.com/sj26/mailcatcher) | `mailcatcher.localhost` · SMTP `127.0.0.1:1025` | Catches outgoing development mail |
+
+### Jobs
+
+```bash
+docker compose --profile jobs up -d
+```
+
+| Service | URL / Port | Purpose |
+|---|---|---|
+| [Faktory](https://github.com/contribsys/faktory) | `faktory.localhost` · API `127.0.0.1:7419` | Background job queue |
+
+### Object Storage And Media
+
+Use `s3` when you only need object storage. Use `media` when you also need transformed image delivery through ImgProxy.
+
+```bash
+docker compose --profile s3 up -d
+docker compose --profile media up -d
+```
+
+| Service | URL / Port | Purpose |
+|---|---|---|
+| [MinIO](https://min.io/) | `127.0.0.1:9000` · Console `127.0.0.1:9001` | S3-compatible object storage |
+| [ImgProxy](https://imgproxy.net/) | `imgproxy.localhost` | On-the-fly image processing |
+
+### Science
+
+```bash
+docker compose --profile science up -d
+```
 
 | Service | URL | Purpose |
 |---|---|---|
 | [JupyterLab](https://jupyter.org/) | `jupyter.localhost` | Notebooks with scipy/pandas; connects to PostGIS |
+
+### Geo
+
+GIS services for spatial development and QGIS workflows:
+
+```bash
+docker compose --profile geo up -d
+```
+
+| Service | URL | Purpose |
+|---|---|---|
 | [PgAdmin 4](https://www.pgadmin.org/) | `pgadmin.localhost` | PostGIS GUI, geometry viewer (admin@localhost / admin) |
 | [GeoServer](https://geoserver.org/) | `geoserver.localhost` | Publishes PostGIS tables as WMS/WFS for QGIS |
 | [Martin](https://maplibre.org/martin/) | `martin.localhost` | Vector tile server, auto-discovers PostGIS geometry columns |
 
-### Profile: `cms` / `crm` / `images`
+Use `--profile geo --profile science` when GIS work also needs notebooks.
 
-| Service | URL | Purpose |
-|---|---|---|
-| [ImgProxy](https://imgproxy.net/) | `imgproxy.localhost` | On-the-fly image processing |
+### AI
 
-### Profile: `ai-image`
+Local AI backends for text generation and image generation.
 
-Stable Diffusion inference backend for apps that want to generate images locally on CPU:
+```bash
+# Start Ollama and ComfyUI
+docker compose --profile ai up -d
+
+# Start only Ollama
+docker compose --profile ai up -d ollama
+
+# Pull a model, for example Qwen 3 8B
+docker compose exec ollama ollama pull qwen3:8b
+
+# Chat with the model
+docker compose exec ollama ollama run qwen3:8b
+```
+
+Text generation runs through Ollama. The stack runs one Ollama server; models are pulled explicitly into the shared `ollama_data` volume.
+
+Useful model commands:
+
+```bash
+# List downloaded models
+docker compose exec ollama ollama ls
+
+# Show currently loaded models
+docker compose exec ollama ollama ps
+
+# Pull additional models
+docker compose exec ollama ollama pull qwen3-coder
+docker compose exec ollama ollama pull qwen3:14b
+
+# Remove a model
+docker compose exec ollama ollama rm qwen3:8b
+```
+
+Model selection guide:
+
+| Model | Use when |
+|---|---|
+| `qwen3:4b` | You want a small, fast model for quick local tests or limited hardware. |
+| `qwen3:8b` | You want a good default for everyday chat, summaries, translation, and light coding. |
+| `qwen3:14b` | You can spend more RAM/VRAM for better answers without jumping to workstation-size models. |
+| `qwen3:30b` | You need stronger reasoning or long-context work and have enough local memory. |
+| `qwen3-coder` | You mainly use the model for code, repository understanding, or coding-agent workflows. |
+
+Pick the smallest model that is good enough for the task. Larger models usually improve quality, but cost more disk, memory, and latency. Check Ollama's [Qwen3 library page](https://ollama.com/library/qwen3) and [Qwen3-Coder page](https://ollama.com/library/qwen3-coder) for current sizes, context windows, and available tags before pulling a new model.
+
+Apps on the `dev_stack` network reach Ollama at `http://ollama:11434`; host tools use `http://127.0.0.1:11434`.
+
+Image generation runs through ComfyUI as a Stable Diffusion backend on CPU.
 
 | Service | URL | Purpose |
 |---|---|---|
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) (CPU) | `comfyui.localhost` | SDXL + LoRA inference. Expect several minutes per image on CPU |
 
-```bash
-docker compose --profile ai-image up -d comfyui
-```
-
 Put `sd_xl_base_1.0.safetensors` into the `comfyui_models` volume under `checkpoints/`, and LoRA files under `loras/`. For GPU inference deploy ComfyUI on a GPU host via the `comfyui` role in `~/137/bmeise`.
 
-Apps using this backend (e.g. [`~/137/spielwiese/aljaffee`](../spielwiese/aljaffee)) join the `dev_stack` network and reach ComfyUI at `http://comfyui:8188`.
+Apps using this backend join the `dev_stack` network and reach ComfyUI at `http://comfyui:8188`.
 
-## Usage
-
-```bash
-# Start all always-on services:
-docker compose up -d
-
-# Start a specific service:
-docker compose up -d postgres redis
-
-# Start with GIS services:
-docker compose --profile geo up -d
-
-# Stop everything:
-docker compose down
-
-# Reset all data (drops volumes):
-docker compose down -v
-```
-
-### Maintenance
+### Graph
 
 ```bash
-# Show running containers and their status:
-docker compose ps
-
-# Follow logs for all services:
-docker compose logs -f
-
-# Follow logs for a specific service:
-docker compose logs -f postgres
-
-# Open a psql shell:
-docker compose exec postgres psql -U $USER
-
-# Open a Redis CLI:
-docker compose exec redis redis-cli
-
-# Restart a single service:
-docker compose restart postgres
-
-# Pull latest images (then recreate):
-docker compose pull
-docker compose up -d
-
-# List volumes:
-docker volume ls | grep derrick
-
-# Inspect disk usage:
-docker system df
+docker compose --profile graph up -d
 ```
 
-### Connecting a project
+| Service | URL / Port | Purpose |
+|---|---|---|
+| Neo4j achtzehnvierzig | `neo4j-achtzehnvierzig.localhost` · Bolt `127.0.0.1:7687` | Graph database with APOC and Graph Data Science |
+| Neo4j AFN | `neo4j-afn.localhost` · Bolt `127.0.0.1:7688` | Graph database with APOC and Graph Data Science |
 
-In a project like `postgis`, point services at the running stack:
+### Debug
+
+```bash
+docker compose --profile debug up -d
+```
+
+| Service | URL | Purpose |
+|---|---|---|
+| whoami | `whoami.localhost` | Smoke-test Traefik routing |
+
+## Connecting Projects
+
+Host-based projects can use localhost ports:
 
 ```bash
 # PostgreSQL
@@ -123,29 +223,72 @@ DATABASE_URL=postgresql://$USER@127.0.0.1:5432/postgis_development
 # Redis
 REDIS_URL=redis://127.0.0.1:6379
 
-# SMTP (Mailcatcher)
+# SMTP via Mailcatcher
 SMTP_HOST=127.0.0.1
 SMTP_PORT=1025
+
+# Ollama
+OLLAMA_HOST=http://127.0.0.1:11434
 ```
 
-The project's app container should join the `dev_stack` network to use DNS names (`postgres`, `redis`, `mailcatcher`) instead of host ports.
+Containerized projects should join the shared `dev_stack` Docker network and use service DNS names such as `postgres`, `redis`, `mailcatcher`, `minio`, `ollama`, or `comfyui` instead of host ports.
 
-## PostgreSQL databases
+## PostgreSQL Databases
 
 Databases are provisioned at first startup via `postgres/init/init.sh`. Each project gets a `_development` and `_test` database. All databases have `hstore`, `postgis`, and `postgis_topology` installed.
 
 To add a new project database, append to the `DATABASES` array in `postgres/init/init.sh` and recreate the container:
 
 ```bash
-docker compose rm -sf postgres && docker compose up -d postgres
+docker compose rm -sf postgres
+docker compose up -d postgres
 ```
 
-> Note: init scripts only run on an empty data directory. Use `docker compose down -v` to fully reset.
+Init scripts only run on an empty data directory. Use `docker compose down -v` to fully reset.
+
+## Operations
+
+```bash
+# Show running containers and their status
+docker compose ps
+
+# Follow logs for all services
+docker compose logs -f
+
+# Follow logs for a specific service
+docker compose logs -f postgres
+
+# Open a psql shell
+docker compose exec postgres psql -U $USER
+
+# Open a Redis CLI
+docker compose exec redis redis-cli
+
+# Restart a single service
+docker compose restart postgres
+
+# Pull latest images, then recreate containers
+docker compose pull
+docker compose up -d
+
+# Inspect disk usage
+docker system df
+```
+
+## Data Persistence
+
+Each service stores data in a named Docker volume, for example `postgres_data`, `redis_data`, `minio_data`, or `ollama_data`. Volumes survive `docker compose down` but are removed by:
+
+```bash
+docker compose down -v
+```
+
+List stack volumes:
+
+```bash
+docker volume ls | grep derrick
+```
 
 ---
 
-Named after [Derrick](https://www.derrick-fanclub.de/der-zeichentrickfilm/index.html), the beloved German detective series. There is [an animated film](https://www.derrick-fanclub.de/der-zeichentrickfilm/index.html) where backup singers keep getting murdered during a song contest. Rated 6+.
-
-## Data persistence
-
-Each service stores data in a named Docker volume (`postgres_data`, `redis_data`, etc.). Volumes survive `docker compose down` but are removed by `docker compose down -v`.
+Named after [Derrick](https://www.derrick-fanclub.de/der-zeichentrickfilm/index.html), the German detective series. There is [an animated film](https://www.derrick-fanclub.de/der-zeichentrickfilm/index.html) about a song contest mystery. Rated 6+.

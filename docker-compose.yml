@@ -135,7 +135,7 @@ services:
     container_name: jupyter
     restart: unless-stopped
     profiles:
-      - geo
+      - science
     user: root
     volumes:
       - ./notebooks:/home/jovyan/work
@@ -256,7 +256,7 @@ services:
     container_name: imgproxy
     restart: unless-stopped
     profiles:
-      - afn
+      - media
     environment:
       IMGPROXY_KEY: ${IMGPROXY_KEY}
       IMGPROXY_SALT: ${IMGPROXY_SALT}
@@ -273,6 +273,9 @@ services:
       traefik.http.services.imgproxy.loadbalancer.server.port: 8080
     networks:
       - dev_stack
+    depends_on:
+      minio:
+        condition: service_healthy
 
   minio:
     image: quay.io/minio/minio:RELEASE.2025-05-24T17-08-30Z
@@ -280,6 +283,7 @@ services:
     restart: unless-stopped
     profiles:
       - s3
+      - media
     volumes:
       - minio_data:/data
     command: server --console-address ":9001" /data
@@ -305,11 +309,17 @@ services:
     container_name: ollama
     restart: unless-stopped
     profiles:
-      - llm
+      - ai
     ports:
       - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
     networks:
       - dev_stack
 
@@ -318,7 +328,7 @@ services:
     container_name: comfyui
     restart: unless-stopped
     profiles:
-      - ai-image
+      - ai
     environment:
       - CLI_ARGS=--cpu
     volumes:
@@ -337,7 +347,7 @@ services:
     <<: *neo4j
     container_name: neo4j-achtzehnvierzig
     profiles:
-      - achtzehnvierzig
+      - graph
     ports:
       - "127.0.0.1:7687:7687"
     volumes:
@@ -354,7 +364,7 @@ services:
     <<: *neo4j
     container_name: neo4j-afn
     profiles:
-      - afn
+      - graph
     ports:
       - "127.0.0.1:7688:7687"
     volumes:
@@ -366,4 +376,3 @@ services:
       traefik.http.routers.neo4j-afn.entryPoints: web
       traefik.http.routers.neo4j-afn.service: neo4j-afn
       traefik.http.services.neo4j-afn.loadbalancer.server.port: 7474
-
