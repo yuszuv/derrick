@@ -126,9 +126,49 @@ docker compose --profile geo up -d
 |---|---|---|
 | [PgAdmin 4](https://www.pgadmin.org/) | `pgadmin.localhost` | PostGIS GUI, geometry viewer (admin@localhost / admin) |
 | [GeoServer](https://geoserver.org/) | `geoserver.localhost` | Publishes PostGIS tables as WMS/WFS for QGIS |
-| [Martin](https://maplibre.org/martin/) | `martin.localhost` | Vector tile server, auto-discovers PostGIS geometry columns |
+| [Martin](https://maplibre.org/martin/) 2.1 | `martin.localhost` | Vector tile server, auto-discovers PostGIS geometry columns |
 
 Use `--profile geo --profile science` when GIS work also needs notebooks.
+
+#### Martin
+
+Martin serves the tables with geometry columns in the `public` schema of one derrick database, set by `MARTIN_DATABASE` in `.env` (default `postgres`, which `init.sh` gives PostGIS). The database must have PostGIS, or Martin stops at startup. To switch:
+
+```bash
+MARTIN_DATABASE=reiz_development docker compose --profile geo up -d martin
+curl http://martin.localhost/catalog
+```
+
+`martin.localhost` shows Martin's web UI; `/catalog` lists the sources, `/{source}/{z}/{x}/{y}` serves tiles. The configuration is `martin/martin.yaml`, mounted read-only. Martin 2 changed a few things against 1.x (see the [migration guide](https://maplibre.org/martin/migration-guide/)):
+
+- Image tags have no `v`: `ghcr.io/maplibre/martin:2.1.0`.
+- Martin no longer reads `DATABASE_URL` by itself; `martin.yaml` picks it up as `${DATABASE_URL}`.
+- The image has no shell and runs as uid 65532. Its built-in healthcheck is `martin health`, and Traefik routes to Martin only once it is healthy.
+- The web UI is served to loopback clients only by default; `--webui enable-for-all` opens it to requests through Traefik.
+
+Martin also builds map glyphs (font PBFs for MapLibre labels) from the fonts in `martin/fonts/`. The repo carries the static OTFs of [Source Sans 3](https://github.com/adobe-fonts/source-sans) 3.052 under the SIL Open Font License (`martin/fonts/SourceSans3/LICENSE.md`). A font's name is its family and style, as `/catalog` lists them under `fonts`:
+
+```bash
+curl -I "http://martin.localhost/font/Source%20Sans%203%20Regular/0-255"
+```
+
+In a MapLibre style, point `glyphs` at `http://martin.localhost/font/{fontstack}/{range}` and use `"text-font": ["Source Sans 3 Semibold"]`. A list of several fonts is a stack, and each glyph comes from the first font that has it. To add a font, drop its `.otf`, `.ttf` or `.ttc` with its license into its own folder under `martin/fonts/` and run `docker compose restart martin`.
+
+#### Martin And The Hanfpartie Database
+
+The Hanfpartie runs its own PostGIS in its own Compose project `hanfpartie` (service `db`), published on `127.0.0.1:5433` only, which containers cannot reach. Martin reaches it over the Hanfpartie's Docker network `hanfpartie_default` instead. That lives in a separate file, `docker-compose.hanfpartie.yml`, which is used only when it is named, so derrick itself never needs the Hanfpartie:
+
+```bash
+# start the Hanfpartie database first (in its repo: docker compose up -d db)
+docker compose -f docker-compose.yml -f docker-compose.hanfpartie.yml --profile geo up -d martin
+curl http://martin.localhost/catalog   # hanfpartie.districts, hanfpartie.locations, ...
+```
+
+- The override switches Martin to `martin/martin-hanfpartie.yaml`, which has both connections. Martin takes one config file, so its derrick part repeats `martin.yaml`; keep the two in step.
+- Hanfpartie sources are named `hanfpartie.<table>`, e.g. `http://martin.localhost/hanfpartie.districts/{z}/{x}/{y}`.
+- `HANFPARTIE_DATABASE` in `.env` picks the database (default `hanfpartie_development`). A worktree has its own, e.g. `hanfpartie_development_feat_durchstich`. User and password default to the Hanfpartie's `postgres`/`postgres` and are set by `HANFPARTIE_PGUSER` and `HANFPARTIE_PGPASSWORD`.
+- Do not add the file to `COMPOSE_FILE` in `.env`: then every `docker compose up` in derrick needs the Hanfpartie network and fails with `network hanfpartie_default declared as external, but could not be found` while the Hanfpartie is down.
+- Martin holds on to the network while it is attached. A `docker compose down` in the Hanfpartie cannot remove it then (`has active endpoints`). Stop Martin first, or go back to plain derrick with `docker compose --profile geo up -d martin`. After the Hanfpartie network was recreated, run the command with the override again.
 
 ### AI
 

@@ -1,0 +1,23 @@
+# Optional: lets Martin also serve the Hanfpartie database. Only used when
+# named explicitly, so derrick never needs the Hanfpartie to run:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.hanfpartie.yml --profile geo up -d martin
+#
+# Do not put this file into COMPOSE_FILE in .env. The Hanfpartie's PostGIS
+# (compose project "hanfpartie", service db) publishes 5433 on 127.0.0.1 only,
+# which containers cannot reach, so Martin joins its Docker network instead.
+# Start the Hanfpartie database first; recreate Martin after it was recreated.
+
+services:
+  martin:
+    command: --config /config/martin-hanfpartie.yaml --webui enable-for-all
+    environment:
+      - HANFPARTIE_DATABASE_URL=postgresql://${HANFPARTIE_PGUSER:-postgres}:${HANFPARTIE_PGPASSWORD:-postgres}@hanfpartie-db-1:5432/${HANFPARTIE_DATABASE:-hanfpartie_development}
+    networks:
+      - dev_stack
+      - hanfpartie
+
+networks:
+  hanfpartie:
+    external: true
+    name: hanfpartie_default
