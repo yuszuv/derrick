@@ -10,3 +10,8 @@ postgres:
         # Publish all tables with geometry columns automatically
         from_schemas:
           - public
+
+# Glyphs for map labels, served as /font/{name}/{start}-{end}, e.g.
+# /font/Source%20Sans%203%20Regular/0-255. Directories are searched recursively.
+fonts:
+  - /config/fonts

@@ -146,6 +146,14 @@ curl http://martin.localhost/catalog
 - The image has no shell and runs as uid 65532. Its built-in healthcheck is `martin health`, and Traefik routes to Martin only once it is healthy.
 - The web UI is served to loopback clients only by default; `--webui enable-for-all` opens it to requests through Traefik.
 
+Martin also builds map glyphs (font PBFs for MapLibre labels) from the fonts in `martin/fonts/`. The repo carries the static OTFs of [Source Sans 3](https://github.com/adobe-fonts/source-sans) 3.052 under the SIL Open Font License (`martin/fonts/SourceSans3/LICENSE.md`). A font's name is its family and style, as `/catalog` lists them under `fonts`:
+
+```bash
+curl -I "http://martin.localhost/font/Source%20Sans%203%20Regular/0-255"
+```
+
+In a MapLibre style, point `glyphs` at `http://martin.localhost/font/{fontstack}/{range}` and use `"text-font": ["Source Sans 3 Semibold"]`. A list of several fonts is a stack, and each glyph comes from the first font that has it. To add a font, drop its `.otf`, `.ttf` or `.ttc` with its license into its own folder under `martin/fonts/` and run `docker compose restart martin`.
+
 ### AI
 
 Local AI backends for text generation and image generation.
