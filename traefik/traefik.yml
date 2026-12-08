@@ -13,7 +13,7 @@ providers:
     endpoint: "unix:///var/run/docker.sock"
     exposedByDefault: false
   file:
-    filename: "./dynamic_conf.yml"
+    filename: "/etc/traefik/dynamic_conf.yml"
     watch: true
   providersThrottleDuration: 10s
 

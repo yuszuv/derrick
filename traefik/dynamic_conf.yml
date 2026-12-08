@@ -1,3 +1,38 @@
+# Routes to apps running on the host (bin/dev, rails s, …), picked up live.
+#
+# Pattern: <app>.localhost → main checkout, <branch>.<app>.localhost → a worktree.
+# <branch> is the branch name in lowercase with "/" turned into "-"
+# (feat/durchstich → feat-durchstich.hanfpartie.localhost).
+# Each checkout gets its own port; the main checkout keeps the app's default.
+#
+# The app must also listen on 172.17.0.1 (docker0, what host.docker.internal
+# resolves to); a server bound to 127.0.0.1 only is unreachable from here.
+# See README, "Host Apps Behind Traefik".
+
+http:
+  routers:
+    hanfpartie:
+      rule: Host(`hanfpartie.localhost`)
+      entryPoints: [web]
+      service: hanfpartie
+
+    # Worktree template: copy, set the branch and port.
+    # feat-durchstich-hanfpartie:
+    #   rule: Host(`feat-durchstich.hanfpartie.localhost`)
+    #   entryPoints: [web]
+    #   service: feat-durchstich-hanfpartie
+
+  services:
+    hanfpartie:
+      loadBalancer:
+        servers:
+          - url: http://host.docker.internal:3000
+
+    # feat-durchstich-hanfpartie:
+    #   loadBalancer:
+    #     servers:
+    #       - url: http://host.docker.internal:3001
+
 tls:
   options:
     default:

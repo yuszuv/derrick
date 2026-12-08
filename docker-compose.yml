@@ -46,13 +46,17 @@ services:
       # Loopback only: the stack runs without authentication.
       - "127.0.0.1:80:80"
       - "127.0.0.1:8080:8080" # dashboard and API (api.insecure)
+    extra_hosts:
+      # Apps running on the host; see traefik/dynamic_conf.yml
+      - "host.docker.internal:host-gateway"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/localtime:/etc/localtime:ro
-      - ./traefik/traefik.yml:/traefik.yml:ro
+      # Directory, not single files: editors that save by rename would
+      # leave the container with the old file.
+      - ./traefik:/etc/traefik:ro
       - ./traefik/acme_letsencrypt.json:/acme_letsencrypt.json
       - ./traefik/tls_letsencrypt.json:/tls_letsencrypt.json
-      - ./traefik/dynamic_conf.yml:/dynamic_conf.yml
     labels:
       traefik.enable: true
       traefik.http.routers.traefik.entrypoints: web

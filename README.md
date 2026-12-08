@@ -233,6 +233,44 @@ OLLAMA_HOST=http://127.0.0.1:11434
 
 Containerized projects should join the shared `dev_stack` Docker network and use service DNS names such as `postgres`, `redis`, `mailcatcher`, `minio`, `ollama`, or `comfyui` instead of host ports.
 
+## Host Apps Behind Traefik
+
+Apps that run on the host (`bin/dev`, `rails s`, `hanami dev`) get a name through Traefik's file provider in `traefik/dynamic_conf.yml`:
+
+| Host | Goes to |
+|---|---|
+| `<app>.localhost` | the main checkout, on the app's default port |
+| `<branch>.<app>.localhost` | a worktree, on its own port |
+
+`<branch>` is the branch name in lowercase with `/` turned into `-`: `feat/durchstich` becomes `feat-durchstich.hanfpartie.localhost`. Example entry: `hanfpartie.localhost` → port 3000.
+
+Traefik runs in a container and reaches the host as `host.docker.internal`, which resolves to `172.17.0.1` (the `docker0` bridge). **A server bound to `127.0.0.1` only is not reachable from there**, so the app has to listen on `172.17.0.1` as well. Do not bind `0.0.0.0` instead: that opens the app to the network. For Puma, one line in `config/puma.rb` next to `port`:
+
+```ruby
+port ENV.fetch("PORT", 3000)
+bind "tcp://#{ENV["EXTRA_BIND_HOST"]}:#{ENV.fetch("PORT", 3000)}" if ENV["EXTRA_BIND_HOST"]
+```
+
+and start it with `EXTRA_BIND_HOST=172.17.0.1 bin/dev`; Puma then listens on `127.0.0.1`, `[::1]` and `172.17.0.1`. The Docker daemon has to be running, otherwise `docker0` is missing and the bind fails. Rails allows `*.localhost` hosts in development by default.
+
+To add an app or a worktree, add a router and a service to `traefik/dynamic_conf.yml`; Traefik picks the change up within seconds, no restart:
+
+```yaml
+http:
+  routers:
+    feat-durchstich-hanfpartie:
+      rule: Host(`feat-durchstich.hanfpartie.localhost`)
+      entryPoints: [web]
+      service: feat-durchstich-hanfpartie
+  services:
+    feat-durchstich-hanfpartie:
+      loadBalancer:
+        servers:
+          - url: http://host.docker.internal:3001
+```
+
+Start the worktree with `PORT=3001 EXTRA_BIND_HOST=172.17.0.1 bin/dev`. Check the route with `curl -I http://feat-durchstich.hanfpartie.localhost/` or in the dashboard at `http://127.0.0.1:8080`, where it shows up as `feat-durchstich-hanfpartie@file`. Remove the entry when the worktree goes.
+
 ## PostgreSQL Databases
 
 Databases are provisioned at first startup via `postgres/init/init.sh`. Each project gets a `_development` and `_test` database. All databases have `hstore`, `postgis`, and `postgis_topology` installed.
