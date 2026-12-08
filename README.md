@@ -126,9 +126,25 @@ docker compose --profile geo up -d
 |---|---|---|
 | [PgAdmin 4](https://www.pgadmin.org/) | `pgadmin.localhost` | PostGIS GUI, geometry viewer (admin@localhost / admin) |
 | [GeoServer](https://geoserver.org/) | `geoserver.localhost` | Publishes PostGIS tables as WMS/WFS for QGIS |
-| [Martin](https://maplibre.org/martin/) | `martin.localhost` | Vector tile server, auto-discovers PostGIS geometry columns |
+| [Martin](https://maplibre.org/martin/) 2.1 | `martin.localhost` | Vector tile server, auto-discovers PostGIS geometry columns |
 
 Use `--profile geo --profile science` when GIS work also needs notebooks.
+
+#### Martin
+
+Martin serves the tables with geometry columns in the `public` schema of one derrick database, set by `MARTIN_DATABASE` in `.env` (default `postgres`, which `init.sh` gives PostGIS). The database must have PostGIS, or Martin stops at startup. To switch:
+
+```bash
+MARTIN_DATABASE=reiz_development docker compose --profile geo up -d martin
+curl http://martin.localhost/catalog
+```
+
+`martin.localhost` shows Martin's web UI; `/catalog` lists the sources, `/{source}/{z}/{x}/{y}` serves tiles. The configuration is `martin/martin.yaml`, mounted read-only. Martin 2 changed a few things against 1.x (see the [migration guide](https://maplibre.org/martin/migration-guide/)):
+
+- Image tags have no `v`: `ghcr.io/maplibre/martin:2.1.0`.
+- Martin no longer reads `DATABASE_URL` by itself; `martin.yaml` picks it up as `${DATABASE_URL}`.
+- The image has no shell and runs as uid 65532. Its built-in healthcheck is `martin health`, and Traefik routes to Martin only once it is healthy.
+- The web UI is served to loopback clients only by default; `--webui enable-for-all` opens it to requests through Traefik.
 
 ### AI
 

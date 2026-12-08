@@ -204,16 +204,20 @@ services:
       - dev_stack
 
   martin:
-    image: ghcr.io/maplibre/martin:v0.14
+    image: ghcr.io/maplibre/martin:2.1.0
     container_name: martin
     restart: unless-stopped
     profiles:
       - geo
-    command: --config /config/martin.yaml
+    # The web UI goes to loopback clients only by default; requests come
+    # through Traefik, which itself listens on 127.0.0.1 only.
+    command: --config /config/martin.yaml --webui enable-for-all
     volumes:
-      - ./martin:/config
+      - ./martin:/config:ro
     environment:
-      - DATABASE_URL=postgresql://${USER}@postgres:5432/postgres
+      # Read by the ${DATABASE_URL} in martin.yaml; Martin 2 ignores the variable itself.
+      # The database needs PostGIS, or Martin does not start.
+      - DATABASE_URL=postgresql://${USER}@postgres:5432/${MARTIN_DATABASE:-postgres}
     labels:
       traefik.enable: true
       traefik.http.routers.martin.rule: Host(`martin.localhost`)

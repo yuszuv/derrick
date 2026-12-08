@@ -46,3 +46,6 @@ for db in "${DATABASES[@]}" ; do
 		create_extension $db $ext
 	done
 done
+
+# The default database gets PostGIS too, so Martin (geo profile) can start on it.
+create_extension postgres postgis
