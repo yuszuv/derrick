@@ -42,7 +42,7 @@ Core services are started by `docker compose up -d`.
 | Service | URL / Port | Purpose |
 |---|---|---|
 | [Traefik](https://doc.traefik.io/traefik/) | `traefik.localhost` · dashboard `127.0.0.1:8080` | Reverse proxy + dashboard |
-| [PostgreSQL](https://registry.hub.docker.com/r/postgis/postgis) + PostGIS | `127.0.0.1:5432` | Relational DB with spatial extensions (`hstore`, `postgis`, `postgis_topology`) |
+| [PostgreSQL](https://registry.hub.docker.com/r/postgis/postgis) 18 + PostGIS 3.7 | `127.0.0.1:5432` | Relational DB with spatial extensions (`hstore`, `postgis`, `postgis_topology`) and the loaders `shp2pgsql`, `pgsql2shp`, `raster2pgsql` |
 | [MariaDB](https://hub.docker.com/_/mariadb) | `127.0.0.1:3306` | MySQL-compatible DB |
 | [Redis](https://hub.docker.com/_/redis) | `127.0.0.1:6379` | Key-value store / cache |
 
@@ -284,6 +284,25 @@ docker compose up -d postgres
 
 Init scripts only run on an empty data directory. Use `docker compose down -v` to fully reset.
 
+### Image And Loaders
+
+`postgres/Dockerfile` builds `derrick-postgres:18-3.7` from `postgis/postgis:18-3.7` and adds the `postgis` package, pinned to the version of the extension package in the image. That brings `shp2pgsql`, `pgsql2shp` and `raster2pgsql`:
+
+```bash
+# shapefile in the current directory; the loader runs in a throwaway container
+docker compose run --rm --no-deps -v "$PWD:/data:ro" -w /data postgres \
+  shp2pgsql -s 25833 districts.shp public.districts | psql -h 127.0.0.1 -U $USER mydb_development
+```
+
+To move to a new PostGIS release, change the `FROM` line and the `image:` tag in `docker-compose.yml`, then `docker compose up -d --build postgres`. A new PostgreSQL major version needs a dump, a fresh volume and a restore, as done for 17 → 18 in December 2026:
+
+1. Dump every database with `pg_dump -Fc` (not only those in `init.sh`; Rails creates its own) and count rows per table.
+2. Point the service at a new volume; `init.sh` runs on it.
+3. Per database `dropdb`, then `pg_restore --create --exit-on-error`, so each database comes back with exactly its old extensions rather than the ones `init.sh` installs.
+4. Compare the row counts.
+
+The PostgreSQL 17 data is still in the volume `derrick_postgres_data`; remove it with `docker volume rm derrick_postgres_data` once nothing is missing.
+
 ## Operations
 
 ```bash
@@ -315,7 +334,7 @@ docker system df
 
 ## Data Persistence
 
-Each service stores data in a named Docker volume, for example `postgres_data`, `redis_data`, `minio_data`, or `ollama_data`. Volumes survive `docker compose down` but are removed by:
+Each service stores data in a named Docker volume, for example `postgres18_data`, `redis_data`, `minio_data`, or `ollama_data`. Volumes survive `docker compose down` but are removed by:
 
 ```bash
 docker compose down -v
