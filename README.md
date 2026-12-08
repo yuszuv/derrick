@@ -154,6 +154,22 @@ curl -I "http://martin.localhost/font/Source%20Sans%203%20Regular/0-255"
 
 In a MapLibre style, point `glyphs` at `http://martin.localhost/font/{fontstack}/{range}` and use `"text-font": ["Source Sans 3 Semibold"]`. A list of several fonts is a stack, and each glyph comes from the first font that has it. To add a font, drop its `.otf`, `.ttf` or `.ttc` with its license into its own folder under `martin/fonts/` and run `docker compose restart martin`.
 
+#### Martin And The Hanfpartie Database
+
+The Hanfpartie runs its own PostGIS in its own Compose project `hanfpartie` (service `db`), published on `127.0.0.1:5433` only, which containers cannot reach. Martin reaches it over the Hanfpartie's Docker network `hanfpartie_default` instead. That lives in a separate file, `docker-compose.hanfpartie.yml`, which is used only when it is named, so derrick itself never needs the Hanfpartie:
+
+```bash
+# start the Hanfpartie database first (in its repo: docker compose up -d db)
+docker compose -f docker-compose.yml -f docker-compose.hanfpartie.yml --profile geo up -d martin
+curl http://martin.localhost/catalog   # hanfpartie.districts, hanfpartie.locations, ...
+```
+
+- The override switches Martin to `martin/martin-hanfpartie.yaml`, which has both connections. Martin takes one config file, so its derrick part repeats `martin.yaml`; keep the two in step.
+- Hanfpartie sources are named `hanfpartie.<table>`, e.g. `http://martin.localhost/hanfpartie.districts/{z}/{x}/{y}`.
+- `HANFPARTIE_DATABASE` in `.env` picks the database (default `hanfpartie_development`). A worktree has its own, e.g. `hanfpartie_development_feat_durchstich`. User and password default to the Hanfpartie's `postgres`/`postgres` and are set by `HANFPARTIE_PGUSER` and `HANFPARTIE_PGPASSWORD`.
+- Do not add the file to `COMPOSE_FILE` in `.env`: then every `docker compose up` in derrick needs the Hanfpartie network and fails with `network hanfpartie_default declared as external, but could not be found` while the Hanfpartie is down.
+- Martin holds on to the network while it is attached. A `docker compose down` in the Hanfpartie cannot remove it then (`has active endpoints`). Stop Martin first, or go back to plain derrick with `docker compose --profile geo up -d martin`. After the Hanfpartie network was recreated, run the command with the override again.
+
 ### AI
 
 Local AI backends for text generation and image generation.

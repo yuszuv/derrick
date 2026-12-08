@@ -1,0 +1,28 @@
+# Martin with the Hanfpartie database as a second source, used by
+# docker-compose.hanfpartie.yml. Martin takes one config file, so the
+# derrick part repeats martin.yaml: keep the two in step.
+# https://maplibre.org/martin/
+
+listen_addresses: "0.0.0.0:3000"
+
+postgres:
+  - connection_string: ${DATABASE_URL}
+    auto_publish:
+      tables:
+        # Publish all tables with geometry columns automatically
+        from_schemas:
+          - public
+  # Hanfpartie (compose project "hanfpartie", service db), reached over the
+  # Docker network hanfpartie_default. Its sources are prefixed, so a table
+  # name that exists in both databases cannot collide.
+  - connection_string: ${HANFPARTIE_DATABASE_URL}
+    auto_publish:
+      tables:
+        from_schemas:
+          - public
+        source_id_format: "hanfpartie.{table}"
+
+# Glyphs for map labels, served as /font/{name}/{start}-{end}, e.g.
+# /font/Source%20Sans%203%20Regular/0-255. Directories are searched recursively.
+fonts:
+  - /config/fonts
