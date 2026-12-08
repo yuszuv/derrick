@@ -1,3 +1,5 @@
+# insecure serves dashboard and API on :8080 without auth. docker-compose.yml
+# publishes that port on 127.0.0.1 only; keep it that way.
 api:
   insecure: true
   dashboard: true

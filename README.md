@@ -2,7 +2,7 @@
 
 Containerized infrastructure for local development. Individual projects connect to this stack instead of each managing their own databases, queues, mail sink, object storage, AI backends, or GIS tools.
 
-> **Security note:** This stack runs with development defaults and little or no authentication, for example PostgreSQL trust auth and an open Traefik dashboard. Use it only on `localhost`; do not expose it to a network.
+> **Security note:** This stack runs with development defaults and little or no authentication, for example PostgreSQL trust auth and an open Traefik dashboard. Every published port is bound to `127.0.0.1`, so nothing is reachable from the network. Keep it that way: publish new ports as `127.0.0.1:<port>:<port>`, never as `<port>:<port>`.
 
 ## Quick Start
 
@@ -41,7 +41,7 @@ Core services are started by `docker compose up -d`.
 
 | Service | URL / Port | Purpose |
 |---|---|---|
-| [Traefik](https://doc.traefik.io/traefik/) | `traefik.localhost` | Reverse proxy + dashboard |
+| [Traefik](https://doc.traefik.io/traefik/) | `traefik.localhost` · dashboard `127.0.0.1:8080` | Reverse proxy + dashboard |
 | [PostgreSQL](https://registry.hub.docker.com/r/postgis/postgis) + PostGIS | `127.0.0.1:5432` | Relational DB with spatial extensions (`hstore`, `postgis`, `postgis_topology`) |
 | [MariaDB](https://hub.docker.com/_/mariadb) | `127.0.0.1:3306` | MySQL-compatible DB |
 | [Redis](https://hub.docker.com/_/redis) | `127.0.0.1:6379` | Key-value store / cache |

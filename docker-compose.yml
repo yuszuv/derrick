@@ -43,8 +43,9 @@ services:
     container_name: "traefik"
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "8080:8080"
+      # Loopback only: the stack runs without authentication.
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:8080:8080" # dashboard and API (api.insecure)
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /etc/localtime:/etc/localtime:ro
@@ -79,7 +80,7 @@ services:
     profiles:
       - mail
     ports:
-      - 1025:1025
+      - "127.0.0.1:1025:1025"
     labels:
       traefik.enable: true
       traefik.http.routers.mailcatcher.rule: Host(`mailcatcher.localhost`)
