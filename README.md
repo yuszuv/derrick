@@ -273,7 +273,7 @@ Start the worktree with `PORT=3001 EXTRA_BIND_HOST=172.17.0.1 bin/dev`. Check th
 
 ## PostgreSQL Databases
 
-Databases are provisioned at first startup via `postgres/init/init.sh`. Each project gets a `_development` and `_test` database. All databases have `hstore`, `postgis`, and `postgis_topology` installed.
+Databases are provisioned at first startup via `postgres/init/init.sh`. The list mirrors the databases that actually exist; keep it in step when a project creates its own with `bin/rails db:create`. On a fresh volume `init.sh` installs `hstore`, `postgis`, and `postgis_topology` in every database it creates; restored or app-created databases keep only the extensions their migrations enable.
 
 To add a new project database, append to the `DATABASES` array in `postgres/init/init.sh` and recreate the container:
 

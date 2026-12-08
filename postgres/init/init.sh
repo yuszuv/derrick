@@ -4,10 +4,15 @@ set -e
 set -u
 
 DATABASES=(
+  afn_development
+  gnazgnar_development
+  gnazgnar_test
   gruene_seiten_development
   gruene_seiten_test
-  fnord
-  comic_studio
+  reiz_development
+  reiz_test
+  schaekel_development
+  schaekel_test
 )
 
 EXTENSIONS=(
